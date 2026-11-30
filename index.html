@@ -188,11 +188,18 @@
 <script src="game.js"></script>
 <script async src="love.js" onload="applicationLoad(this)"></script>
 <script>
-  // 앱 설치(PWA): 한 번 받아 두면 오프라인에서도 실행. itch.io 처럼 남의 페이지 안에서는 조용히 넘어간다.
+  // 앱 설치(PWA): 한 번 받아 두면 오프라인에서도 실행.
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+    try {
+      // 예전 버전을 보고 있다가 새 버전이 설치되면 한 번 새로고침한다
+      var hadCtrl = !!navigator.serviceWorker.controller, reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadCtrl && !reloaded) { reloaded = true; location.reload(); }
+      });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { reg.update(); }).catch(function () {});
+    } catch (e) {}
   }
 </script>
-<!-- build 1130-1152_241ceb -->
+<!-- build 1130-1155_241ceb -->
 </body>
 </html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#16120f">
+<title>덱 &amp; 배틀</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #0d0d10; overflow: hidden;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #canvas { visibility: hidden; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh;
+    image-rendering: auto; outline: none; display: block; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #f2c14e; font: bold 22px sans-serif; gap: 14px; }
+  #loading small { color: #8a8f99; font-weight: normal; font-size: 14px; }
+  #bar { width: 240px; height: 10px; background: #2a2520; border-radius: 5px; overflow: hidden; }
+  #bar div { height: 100%; width: 0; background: #f2c14e; transition: width .2s; }
+  #rotate { display: none; position: fixed; inset: 0; background: #0d0d10; color: #f2c14e; z-index: 10;
+    align-items: center; justify-content: center; text-align: center; font: bold 20px sans-serif; padding: 24px; }
+  @media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }
+  #fs { position: fixed; right: 6px; bottom: 6px; z-index: 5; background: rgba(40,32,26,.8); color: #ddd; border: 1px solid #6b5236;
+    border-radius: 6px; font: 12px sans-serif; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="canvas" width="1280" height="720" oncontextmenu="event.preventDefault()"></canvas></div>
+<div id="loading">덱 &amp; 배틀<div id="bar"><div></div></div><small id="status">불러오는 중…</small></div>
+<div id="rotate">휴대폰을 가로로 돌려 주세요 ↻</div>
+<button id="fs" onclick="goFull()">전체 화면</button>
+<script>
+  function goFull() {
+    var d = document.documentElement;
+    (d.requestFullscreen || d.webkitRequestFullscreen || function(){}).call(d);
+    try { screen.orientation.lock('landscape'); } catch (e) {}
+  }
+  window.addEventListener('keydown', function(e) { if ([32,37,38,39,40].indexOf(e.keyCode) > -1) e.preventDefault(); });
+  document.addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
+  // 온라인 대전 다리: 게임이 print("@@NET {...}") 로 부탁하면 mqtt.js(웹소켓)로 처리하고,
+  // 받은 메시지는 "poll" 때 저장 폴더의 netin.json 에 써 둔다 (src/net/webmqtt.lua 참고)
+  var NET = { client: null, queue: [], dir: null, file: null };
+  function netWrite() {
+    if (!NET.dir || !Module.FS_createDataFile) return;
+    var path = NET.dir + '/' + NET.file;
+    try { Module.FS_unlink(path); } catch (e) {}
+    // 한글이 깨지지 않게 UTF-8 바이트로 써야 한다 (문자열을 넘기면 글자당 1바이트로 잘림)
+    try { Module.FS_createDataFile(NET.dir, NET.file, new TextEncoder().encode(JSON.stringify(NET.queue)), true, true, true); NET.queue = []; }
+    catch (e) { console.error('net inbox', e); }
+  }
+  function netCmd(c) {
+    if (c.op === 'connect') {
+      if (NET.client) { try { NET.client.end(true); } catch (e) {} }
+      NET.dir = c.dir; NET.file = c.file; NET.queue = [];
+      if (typeof mqtt === 'undefined') { NET.queue.push({ ev: 'error', msg: 'mqtt.js 없음' }); return; }
+      var cl = mqtt.connect(c.url, { clientId: c.clientId, keepalive: 30, reconnectPeriod: 0, connectTimeout: 7000, clean: true, protocolVersion: 4 });
+      NET.client = cl;
+      cl.on('connect', function() { if (NET.client === cl) NET.queue.push({ ev: 'connect' }); });
+      cl.on('message', function(topic, payload) { if (NET.client === cl) NET.queue.push({ ev: 'msg', topic: topic, payload: payload.toString() }); });
+      cl.on('error', function(e) { if (NET.client === cl) NET.queue.push({ ev: 'error', msg: String(e && e.message || e) }); });
+      cl.on('close', function() { if (NET.client === cl) NET.queue.push({ ev: 'close', msg: '연결 종료' }); });
+    } else if (c.op === 'subscribe') { if (NET.client) NET.client.subscribe(c.topic);
+    } else if (c.op === 'publish') { if (NET.client) NET.client.publish(c.topic, c.payload);
+    } else if (c.op === 'close') { if (NET.client) { try { NET.client.end(); } catch (e) {} NET.client = null; }
+    } else if (c.op === 'prompt') {
+      NET.dir = c.dir; NET.file = c.file;
+      var v = null;
+      try { v = window.prompt(c.title || '', c.value || ''); } catch (e) {}
+      NET.queue.push({ ev: 'prompt', value: v });
+    } else if (c.op === 'poll') { if (c.dir) { NET.dir = c.dir; NET.file = c.file; } if (NET.queue.length) netWrite(); }
+  }
+  var Module = {
+    arguments: ["./game.love"],
+    INITIAL_MEMORY: 67108864,
+    print: function(text) {
+      if (text.indexOf('@@NET ') === 0) { try { netCmd(JSON.parse(text.slice(6))); } catch (e) { console.error('net', e); } return; }
+      console.log(text);
+    },
+    printErr: console.error.bind(console),
+    canvas: (function() {
+      var c = document.getElementById('canvas');
+      c.addEventListener('webglcontextlost', function(e) { alert('화면을 다시 그릴 수 없어요. 페이지를 새로고침해 주세요.'); e.preventDefault(); }, false);
+      return c;
+    })(),
+    setStatus: function(text) {
+      if (text) document.getElementById('status').textContent = text;
+      else if (Module.remainingDependencies === 0) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('canvas').style.visibility = 'visible';
+      }
+    },
+    totalDependencies: 0, remainingDependencies: 0,
+    monitorRunDependencies: function(left) {
+      this.remainingDependencies = left;
+      this.totalDependencies = Math.max(this.totalDependencies, left);
+      var done = this.totalDependencies - left;
+      document.querySelector('#bar div').style.width = (this.totalDependencies ? done / this.totalDependencies * 100 : 0) + '%';
+      Module.setStatus(left ? '준비 중… (' + done + '/' + this.totalDependencies + ')' : '');
+    }
+  };
+  Module.setStatus('내려받는 중…');
+  window.onerror = function() { Module.setStatus('오류가 났어요. 새로고침해 주세요.'); };
+  var applicationLoad = function() { Love(Module); };
+</script>
+<script src="mqtt.min.js"></script>
+<script src="game.js"></script>
+<script async src="love.js" onload="applicationLoad(this)"></script>
+<script>
+  // 앱 설치(PWA): 한 번 받아 두면 오프라인에서도 실행. itch.io 처럼 남의 페이지 안에서는 조용히 넘어간다.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  }
+</script>
+<!-- build 1130-1006_9b2b16 -->
+</body>
+</html>

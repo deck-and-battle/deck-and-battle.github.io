@@ -1,0 +1,8 @@
+덱 & 배틀 (가칭)
+
+엔진: LÖVE 11.5 (love2d.org) - zlib/libpng 라이선스
+그래픽: "Tiny Dungeon" by Kenney (www.kenney.nl) - CC0 1.0 (assets/kenney/License.txt)
+글꼴: 나눔고딕 (NanumGothic) by NAVER - SIL Open Font License 1.1 (assets/fonts/OFL.txt)
+효과음: "RPG Audio", "Impact Sounds", "UI Audio" by Kenney (www.kenney.nl) - CC0 1.0 (assets/sfx/LICENSE-CC0.txt)
+웹 버전 온라인 대전: MQTT.js (github.com/mqttjs/MQTT.js) - MIT 라이선스
+이펙트: pixelfx (github.com/patch-gg/pixelfx) - MIT 라이선스, Copyright (c) 2026 Patch, Hugo Duprez (assets/fx/pixelfx/LICENSE.txt, NOTICE.md)

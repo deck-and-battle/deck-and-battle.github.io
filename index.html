@@ -184,6 +184,13 @@
   window.onerror = function() { Module.setStatus('오류가 났어요. 새로고침해 주세요.'); };
   var applicationLoad = function() { Love(Module); };
 </script>
+<script>
+  // 브라우저 단축키(새로고침 F5·Ctrl+F5·Ctrl+R, 전체 화면 F11, 개발자 도구 F12)는 게임이 가로채지 않게 한다
+  window.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'F5' || k === 'F11' || k === 'F12' || ((e.ctrlKey || e.metaKey) && (k === 'r' || k === 'R'))) e.stopImmediatePropagation();
+  }, true);
+</script>
 <script src="mqtt.min.js"></script>
 <script src="game.js"></script>
 <script async src="love.js" onload="applicationLoad(this)"></script>
@@ -200,6 +207,6 @@
     } catch (e) {}
   }
 </script>
-<!-- build 1130-1155_241ceb -->
+<!-- build 1130-1201_v0.9.0 -->
 </body>
 </html>

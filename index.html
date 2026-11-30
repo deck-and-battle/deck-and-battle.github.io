@@ -52,6 +52,38 @@
     try { Module.FS_createDataFile(NET.dir, NET.file, new TextEncoder().encode(JSON.stringify(NET.queue)), true, true, true); NET.queue = []; }
     catch (e) { console.error('net inbox', e); }
   }
+  // 게임 화면 위에 겹치는 진짜 입력칸 (휴대폰 키보드, 한글 조합 입력)
+  function placeInput() {
+    var el = document.getElementById('gameInput'), r = NET.inputRect;
+    if (!el || !r) return;
+    var cr = document.getElementById('canvas').getBoundingClientRect();
+    var sx = cr.width / 1280, sy = cr.height / 720;
+    el.style.left = (cr.left + r.x * sx) + 'px'; el.style.top = (cr.top + r.y * sy) + 'px';
+    el.style.width = (r.w * sx) + 'px'; el.style.height = (r.h * sy) + 'px';
+    el.style.fontSize = Math.max(14, Math.round(30 * sy)) + 'px';
+  }
+  window.addEventListener('resize', placeInput);
+  function showInput(c) {
+    var el = document.getElementById('gameInput');
+    if (!el) {
+      el = document.createElement('input');
+      el.id = 'gameInput'; el.type = 'text'; el.autocomplete = 'off'; el.spellcheck = false;
+      el.setAttribute('enterkeyhint', 'done');
+      el.style.cssText = 'position:fixed;z-index:20;box-sizing:border-box;border:2px solid #f2c14e;border-radius:6px;' +
+        'background:#2e3039;color:#ebebef;text-align:center;font-weight:bold;font-family:sans-serif;outline:none;padding:0 8px;touch-action:auto;user-select:text;-webkit-user-select:text';
+      // 게임 쪽 키 처리(스페이스 막기 등)가 입력을 가로채지 않게
+      ['keydown', 'keyup', 'keypress'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }); });
+      el.addEventListener('input', function () { NET.queue.push({ ev: 'input', id: 'name', value: el.value }); });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { NET.queue.push({ ev: 'input', value: el.value }); NET.queue.push({ ev: 'submit' }); el.blur(); } });
+      ['touchstart', 'touchend', 'mousedown', 'mouseup'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }); });
+      document.body.appendChild(el);
+    }
+    el.maxLength = c.max || 12;
+    el.value = c.value || '';
+    NET.inputRect = { x: c.x, y: c.y, w: c.w, h: c.h };
+    el.style.display = 'block';
+    placeInput();
+  }
   function netCmd(c) {
     if (c.op === 'connect') {
       if (NET.client) { try { NET.client.end(true); } catch (e) {} }
@@ -66,6 +98,14 @@
     } else if (c.op === 'subscribe') { if (NET.client) NET.client.subscribe(c.topic);
     } else if (c.op === 'publish') { if (NET.client) NET.client.publish(c.topic, c.payload);
     } else if (c.op === 'close') { if (NET.client) { try { NET.client.end(); } catch (e) {} NET.client = null; }
+    } else if (c.op === 'inputShow') {
+      NET.dir = c.dir; NET.file = c.file;
+      showInput(c);
+    } else if (c.op === 'inputValue') {
+      var el = document.getElementById('gameInput'); if (el) el.value = c.value || '';
+    } else if (c.op === 'inputHide') {
+      var el2 = document.getElementById('gameInput'); if (el2) { el2.blur(); el2.style.display = 'none'; }
+      NET.inputRect = null;
     } else if (c.op === 'prompt') {
       NET.dir = c.dir; NET.file = c.file;
       var v = null;
@@ -115,6 +155,6 @@
     try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
   }
 </script>
-<!-- build 1130-1006_9b2b16 -->
+<!-- build 1130-1034_9b2b16 -->
 </body>
 </html>

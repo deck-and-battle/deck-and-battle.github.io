@@ -110,6 +110,8 @@
     el.readOnly = !!c.readonly;
     el.style.textTransform = c.upper ? 'uppercase' : 'none';
     el.dataset.upper = c.upper ? '1' : '';
+    el.style.textAlign = c.align || 'center';
+    el.style.padding = c.align === 'left' ? '0 10px' : '0 8px';
     NET.inputSize = c.size || 30;
     NET.inputRect = { x: c.x, y: c.y, w: c.w, h: c.h };
     el.style.display = 'block';
@@ -191,6 +193,6 @@
     try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
   }
 </script>
-<!-- build 1130-1104_b5979e -->
+<!-- build 1130-1108_b5979e -->
 </body>
 </html>

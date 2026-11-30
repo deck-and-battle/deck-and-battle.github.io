@@ -161,7 +161,7 @@
     printErr: console.error.bind(console),
     canvas: (function() {
       var c = document.getElementById('canvas');
-      c.addEventListener('webglcontextlost', function(e) { alert('화면을 다시 그릴 수 없어요. 페이지를 새로고침해 주세요.'); e.preventDefault(); }, false);
+      c.addEventListener('webglcontextlost', function(e) { alert('화면을 다시 그릴 수 없습니다. 페이지를 새로고침해 주세요.'); e.preventDefault(); }, false);
       return c;
     })(),
     setStatus: function(text) {
@@ -181,7 +181,7 @@
     }
   };
   Module.setStatus('내려받는 중…');
-  window.onerror = function() { Module.setStatus('오류가 났어요. 새로고침해 주세요.'); };
+  window.onerror = function() { Module.setStatus('오류가 발생했습니다. 새로고침해 주세요.'); };
   var applicationLoad = function() { Love(Module); };
 </script>
 <script>
@@ -207,6 +207,6 @@
     } catch (e) {}
   }
 </script>
-<!-- build 1130-1205_v0.1.0 -->
+<!-- build 1130-1220_v0.2.0 -->
 </body>
 </html>

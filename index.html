@@ -60,9 +60,31 @@
     var sx = cr.width / 1280, sy = cr.height / 720;
     el.style.left = (cr.left + r.x * sx) + 'px'; el.style.top = (cr.top + r.y * sy) + 'px';
     el.style.width = (r.w * sx) + 'px'; el.style.height = (r.h * sy) + 'px';
-    el.style.fontSize = Math.max(14, Math.round(30 * sy)) + 'px';
+    el.style.fontSize = Math.max(14, Math.round((NET.inputSize || 30) * sy)) + 'px';
   }
   window.addEventListener('resize', placeInput);
+  // 복사: 브라우저 클립보드. 막히면 다음 터치·클릭 때 다시 시도한다
+  function copyFallback(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, 99);
+      var ok = document.execCommand('copy'); document.body.removeChild(ta); return ok;
+    } catch (e) { return false; }
+  }
+  function copyText(text) {
+    var done = function (ok) { NET.queue.push({ ev: 'copied', ok: ok }); if (ok) NET.pendingCopy = null; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () {
+        if (copyFallback(text)) done(true); else { NET.pendingCopy = text; done(false); }
+      });
+    } else if (copyFallback(text)) done(true); else { NET.pendingCopy = text; done(false); }
+  }
+  ['pointerup', 'touchend', 'keydown'].forEach(function (t) {
+    document.addEventListener(t, function () {
+      if (NET.pendingCopy) { var tx = NET.pendingCopy; NET.pendingCopy = null; copyText(tx); }
+    }, true);
+  });
   function showInput(c) {
     var el = document.getElementById('gameInput');
     if (!el) {
@@ -73,16 +95,27 @@
         'background:#2e3039;color:#ebebef;text-align:center;font-weight:bold;font-family:sans-serif;outline:none;padding:0 8px;touch-action:auto;user-select:text;-webkit-user-select:text';
       // 게임 쪽 키 처리(스페이스 막기 등)가 입력을 가로채지 않게
       ['keydown', 'keyup', 'keypress'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }); });
-      el.addEventListener('input', function () { NET.queue.push({ ev: 'input', id: 'name', value: el.value }); });
+      el.addEventListener('input', function () {
+        if (el.dataset.upper) el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        NET.queue.push({ ev: 'input', id: 'name', value: el.value });
+      });
+      // 읽기 전용(방 코드 보여 주기)은 누르면 전체 선택 → 길게 눌러 복사 가능
+      el.addEventListener('focus', function () { if (el.readOnly) { el.select(); el.setSelectionRange(0, 99); } });
       el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { NET.queue.push({ ev: 'input', value: el.value }); NET.queue.push({ ev: 'submit' }); el.blur(); } });
       ['touchstart', 'touchend', 'mousedown', 'mouseup'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }); });
       document.body.appendChild(el);
     }
     el.maxLength = c.max || 12;
     el.value = c.value || '';
+    el.readOnly = !!c.readonly;
+    el.style.textTransform = c.upper ? 'uppercase' : 'none';
+    el.dataset.upper = c.upper ? '1' : '';
+    NET.inputSize = c.size || 30;
     NET.inputRect = { x: c.x, y: c.y, w: c.w, h: c.h };
     el.style.display = 'block';
     placeInput();
+    // 채팅·이름처럼 바로 쓸 칸은 커서를 바로 넣는다
+    if (c.focus) setTimeout(function () { try { el.focus({ preventScroll: true }); var n = el.value.length; el.setSelectionRange(n, n); } catch (e) {} }, 30);
   }
   function netCmd(c) {
     if (c.op === 'connect') {
@@ -103,6 +136,9 @@
       showInput(c);
     } else if (c.op === 'inputValue') {
       var el = document.getElementById('gameInput'); if (el) el.value = c.value || '';
+    } else if (c.op === 'copy') {
+      NET.dir = c.dir; NET.file = c.file;
+      copyText(c.text || '');
     } else if (c.op === 'inputHide') {
       var el2 = document.getElementById('gameInput'); if (el2) { el2.blur(); el2.style.display = 'none'; }
       NET.inputRect = null;
@@ -155,6 +191,6 @@
     try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
   }
 </script>
-<!-- build 1130-1055_b5979e -->
+<!-- build 1130-1104_b5979e -->
 </body>
 </html>

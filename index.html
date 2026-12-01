@@ -207,6 +207,43 @@
     } catch (e) {}
   }
 </script>
-<!-- build 1201-0131_v0.3.2 -->
+<script>
+  // 새 버전 확인: 휴대폰에 설치한 앱은 다시 열어도 예전 화면을 그대로 이어 보여 주는 일이 많아
+  // 서비스 워커만으로는 업데이트가 늦다. 그래서 열 때와 다시 앞으로 올 때마다 version.txt 를 직접 확인한다.
+  (function () {
+    var BUILD_ID = '1201-0952_v0.3.2';
+    function forceUpdate() {
+      var jobs = [];
+      try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+      try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+      Promise.all(jobs).then(function () { location.reload(); }, function () { location.reload(); });
+    }
+    function banner(v) {
+      if (document.getElementById('updBanner')) return;
+      var b = document.createElement('div');
+      b.id = 'updBanner';
+      b.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;background:#3a2a12;color:#f2c14e;border:2px solid #f2c14e;border-radius:8px;padding:8px 14px;font:bold 15px sans-serif;cursor:pointer';
+      b.textContent = '새 버전이 있습니다 — 눌러서 업데이트';
+      b.onclick = forceUpdate;
+      document.body.appendChild(b);
+    }
+    function check(auto) {
+      if (!BUILD_ID || location.protocol !== 'https:') return;
+      fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+        v = (v || '').trim();
+        if (!v || v === BUILD_ID) return;
+        var key = 'upd_' + v;
+        var tried = false;
+        try { tried = sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (e) {}
+        // 처음 열 때는 바로 새 버전으로 (게임 시작 전이라 잃을 것이 없다). 하던 중이면 알림만.
+        if (auto && !tried) forceUpdate(); else banner(v);
+      }).catch(function () {});
+    }
+    window.addEventListener('load', function () { check(true); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(false); });
+    setInterval(function () { check(false); }, 10 * 60 * 1000);
+  })();
+</script>
+<!-- build 1201-0952_v0.3.2 -->
 </body>
 </html>
